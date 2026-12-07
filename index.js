@@ -3,8 +3,12 @@ import { registerAftTools } from "./lib/tools.js";
 
 export const name = "dsh-aft";
 
-/** Tool registry first; the working directory service locates each session's project root. */
-export const inject = ["tools", "workingDirectory"];
+/**
+ * Only the tool registry is required. The working-directory service is used
+ * opportunistically: a profile that does not load it must still get the tools,
+ * with the profile default (or process cwd) as the project root.
+ */
+export const inject = ["tools"];
 
 const DEFAULT_IDLE_TIMEOUT_MS = 600_000;
 const DEFAULT_TIMEOUT_MS = 120_000;
@@ -39,16 +43,17 @@ export function apply(ctx, config = {}) {
   const resolveRoot = (exec) => {
     if (settings.projectRoot) return settings.projectRoot;
     const session = exec?.agent?.session;
-    if (session) {
+    const directory = ctx.workingDirectory;
+    if (session && typeof directory?.get === "function") {
       try {
-        const directory = ctx.workingDirectory.get(session);
-        if (directory) return directory;
+        const path = directory.get(session);
+        if (path) return path;
       } catch {
         // A session without a recorded directory falls back to the profile
         // default below; the tool error, if any, comes from AFT itself.
       }
     }
-    return ctx.workingDirectory.defaultDirectory ?? process.cwd();
+    return directory?.defaultDirectory ?? process.cwd();
   };
 
   ctx.effect(() => {

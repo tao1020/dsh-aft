@@ -165,7 +165,7 @@ test("registerAftTools registers the five read-only tools", () => {
     "aft_zoom",
   ]);
   assert.deepEqual(tools.get("aft_search").output.render({}, { text: "hit" }), [
-    { type: "text", text: "hit", label: "AFT search" },
+    { type: "text", text: "hit" },
   ]);
 });
 
