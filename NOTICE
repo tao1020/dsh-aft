@@ -1,0 +1,14 @@
+dsh-aft
+Copyright (c) 2026 Tao Huang. MIT licensed; see LICENSE.
+
+Third-party notice
+
+This bundle talks to AFT (agent-file-tools) over its documented standalone
+stdio protocol. It contains no AFT source code and does not link AFT
+libraries; the AFT executable is installed and run separately by the user.
+
+AFT - https://github.com/cortexkit/aft
+Copyright (c) CortexKit. MIT licensed.
+
+DeepSeek Harness - https://github.com/deepseek-ai/deepseek-harness
+Licensed under its own terms.

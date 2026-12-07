@@ -1,0 +1,42 @@
+{
+  "name": "dsh-aft",
+  "version": "0.1.0",
+  "private": false,
+  "description": "AFT code-structure tools for DeepSeek Harness: outline, zoom, call graph, health inspection and semantic search backed by the AFT binary.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/tao1020/dsh-aft.git"
+  },
+  "homepage": "https://github.com/tao1020/dsh-aft#readme",
+  "bugs": "https://github.com/tao1020/dsh-aft/issues",
+  "keywords": [
+    "dsh",
+    "deepseek-harness",
+    "aft",
+    "tree-sitter",
+    "code-intelligence"
+  ],
+  "type": "module",
+  "exports": {
+    ".": "./index.js"
+  },
+  "files": [
+    "index.js",
+    "lib/*.js",
+    "cordis.patch.yml",
+    "docs/DETAIL.md",
+    "NOTICE",
+    "LICENSE",
+    "README.md"
+  ],
+  "scripts": {
+    "test": "node --test --test-isolation=none",
+    "check": "node --check index.js && node --check lib/aft.js && node --check lib/tools.js"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  }
+}

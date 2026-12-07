@@ -1,0 +1,15 @@
+- insert:
+    - id: dsh-aft
+      name: dsh-aft
+      config:
+        # Leave binary empty to auto-detect: AFT_BINARY, the AFT download cache,
+        # then PATH. Set it to pin a specific build.
+        binary: ''
+        # Project root used when a session has no working directory of its own.
+        # Empty means the session working directory, then the profile default.
+        projectRoot: ''
+        # Kill an idle AFT process after this long; it restarts on demand.
+        idleTimeoutMs: 600000
+        # Per-call ceiling. AFT shared index builds can take a while on a cold
+        # large repository.
+        timeoutMs: 120000
