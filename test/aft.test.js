@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { AftPool, binaryCandidates, resolveBinary } from "../lib/aft.js";
+import { AftPool, binaryCandidates, resolveBinary, resolveBinaryInfo } from "../lib/aft.js";
 import { registerAftTools } from "../lib/tools.js";
 import { apply } from "../index.js";
 
@@ -251,4 +251,74 @@ test("apply registers tools without the optional working-directory service", () 
     "aft_search",
     "aft_zoom",
   ]);
+});
+
+test("describe reports an empty pool before the first call", () => {
+  const pool = new AftPool({ binaryPath: "/nonexistent/aft", idleTimeoutMs: 60_000, timeoutMs: 5_000 });
+  assert.deepEqual(pool.describe(), { total: 0, roots: [] });
+  pool.dispose();
+});
+
+test("describe reports a live process with its pid and counters", async () => {
+  const pool = new AftPool({ binaryPath: await fakeBinary(), idleTimeoutMs: 60_000, timeoutMs: 5_000 });
+  const root = await tempDir();
+  try {
+    await pool.call({ root, name: "outline", arguments: { path: "." } });
+    const info = pool.describe();
+    assert.equal(info.total, 1);
+    assert.equal(info.roots.length, 1);
+    const [entry] = info.roots;
+    assert.equal(entry.root, root);
+    assert.ok(Number.isInteger(entry.pid) && entry.pid > 0);
+    assert.equal(entry.calls, 1);
+    assert.equal(entry.failures, 0);
+    assert.equal(entry.pending, 0);
+    assert.ok(Number.isFinite(entry.startedAt));
+    assert.ok(Number.isFinite(entry.lastCallAt));
+  } finally {
+    pool.dispose();
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test("describe counts a refusal and keeps the error for display", async () => {
+  const pool = new AftPool({ binaryPath: await fakeBinary(), idleTimeoutMs: 60_000, timeoutMs: 5_000 });
+  const root = await tempDir();
+  try {
+    const response = await pool.call({ root, name: "reject", arguments: {} });
+    assert.equal(response.success, false);
+    const [entry] = pool.describe().roots;
+    assert.equal(entry.calls, 1);
+    assert.equal(entry.failures, 1);
+    assert.match(entry.lastError, /invalid_request/);
+  } finally {
+    pool.dispose();
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test("resolveBinaryInfo reports a missing binary without throwing", async () => {
+  const home = await tempDir();
+  try {
+    assert.deepEqual(resolveBinaryInfo({ env: {}, home }), { path: null, version: null, found: false });
+  } finally {
+    await rm(home, { recursive: true, force: true });
+  }
+});
+
+test("resolveBinaryInfo reports the cached version for the dashboard badge", async () => {
+  const home = await tempDir();
+  try {
+    const dir = join(home, ".cache", "aft", "bin", "v0.70.0");
+    await mkdir(dir, { recursive: true });
+    const binary = join(dir, "aft");
+    await writeFile(binary, "#!/bin/sh\nexit 0\n");
+    await chmod(binary, 0o755);
+    const info = resolveBinaryInfo({ env: {}, home });
+    assert.equal(info.found, true);
+    assert.equal(info.path, binary);
+    assert.equal(info.version, "v0.70.0");
+  } finally {
+    await rm(home, { recursive: true, force: true });
+  }
 });

@@ -1,6 +1,6 @@
 {
   "name": "dsh-aft",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": false,
   "description": "AFT code-structure tools for DeepSeek Harness: outline, zoom, call graph, health inspection and semantic search backed by the AFT binary.",
   "license": "MIT",
@@ -19,11 +19,14 @@
   ],
   "type": "module",
   "exports": {
-    ".": "./index.js"
+    ".": "./index.js",
+    "./client": "./client.js"
   },
   "files": [
     "index.js",
-    "lib/*.js",
+    "client.js",
+    "lib",
+    "locale",
     "cordis.patch.yml",
     "docs/DETAIL.md",
     "NOTICE",
@@ -32,11 +35,14 @@
   ],
   "scripts": {
     "test": "node --test --test-isolation=none",
-    "check": "node --check index.js && node --check lib/aft.js && node --check lib/tools.js"
+    "check": "node --check index.js && node --check client.js && node --check lib/aft.js && node --check lib/tools.js && node --check lib/stats.js && node --check lib/rpc.js"
   },
   "dsh": {
     "bundle": {
       "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web"
     }
   }
 }

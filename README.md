@@ -52,6 +52,27 @@ dsh plugin --profile desktop install ~/code/dsh-aft
 
 Restart DSH, then check `aft_outline` in a session.
 
+## Dashboard
+
+Settings → **AFT** (the same panel is also a sidebar entry and a standalone
+`main` surface) answers "is this thing actually working?" without starting a
+session or a tool call:
+
+- **Badges** — plugin loaded, `5/5` tools registered, and whether the AFT
+  binary resolves (with the cached version, e.g. `v0.70.0 found`).
+- **Counters** — registered tools, live pool processes, total calls, failures.
+- **Tools table** — one row per tool: description, last call, last outcome
+  (`ok` or the AFT error code), call count.
+- **Process pool** — one row per project root: pid (`exited` once the process is
+  gone), start time, last call, calls, failures, last transport error.
+- **Recent calls** — the last 20 attempts with duration and error code.
+- **Self-test** — one AFT `status` call against the default root, showing the
+  first line of the answer and how long it took.
+
+The panel polls a loopback-only JSON route (`/api/dsh-aft`) every three seconds
+and never spawns a process on its own; only the self-test does. The payload is
+documented in [`docs/DETAIL.md`](docs/DETAIL.md#status-endpoint-and-panel).
+
 ## Config
 
 Set in the bundle entry (`cordis.patch.yml`), all optional:

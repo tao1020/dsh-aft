@@ -62,11 +62,99 @@ them.
 
 ## Verification
 
-- `npm test` — 16 tests: binary resolution, framing, reuse, refusal, timeout,
-  cancellation, crash recovery, corrupt stream, tool mapping and validation.
+- `npm test` — 39 tests: binary resolution, framing, reuse, refusal, timeout,
+  cancellation, crash recovery, corrupt stream, tool mapping and validation,
+  pool `describe()`, the call ledger, the status route and the client module.
 - End-to-end against AFT 0.70.0 on this repository: `outline`, `zoom`,
   `search` (lexical), `call_tree` all return content.
 - Not yet verified in a live DSH session on a second session/restart.
+
+## Status endpoint and panel
+
+The dashboard is a read-only view over one host route. `lib/rpc.js` registers it
+on the context's `webServer` as `{ kind: "prefix", path: "/api/dsh-aft" }`;
+`client.js` is the panel. Without a `webServer` the plugin loads normally and
+only logs a warning.
+
+Request: `POST /api/dsh-aft` with a JSON body
+`{ "method": "status" | "selftest" }`. The route answers loopback callers only:
+`Host` must be loopback (or the server's own host) and, when `Origin` is
+present, it must match `Host`. Everything else is `403`; a non-POST verb is
+`405`; an unknown path or method is `404`. Responses are
+`{ ok: true, value }` or `{ ok: false, error: { code, message } }`.
+
+`status` returns:
+
+```json
+{
+  "ok": true,
+  "value": {
+    "plugin": {
+      "name": "dsh-aft",
+      "version": "0.2.0",
+      "registeredAt": "2026-12-07T07:10:03.512Z",
+      "toolCount": 5,
+      "tools": [
+        {
+          "name": "aft_outline",
+          "description": "Return a structural outline of a file, directory, or URL: symbols with line ranges, or the tree of indexed files and projects when given a directory. AFT must index the project first, so a large repository may take a while on the first call.",
+          "calls": 3,
+          "failures": 0,
+          "lastAt": 1765090203551,
+          "lastOk": true,
+          "lastCode": null
+        }
+      ]
+    },
+    "binary": {
+      "path": "/Users/tao/.cache/aft/bin/v0.70.0/aft",
+      "version": "v0.70.0",
+      "found": true
+    },
+    "pool": {
+      "total": 1,
+      "roots": [
+        {
+          "root": "/Users/tao/code/dsh-aft",
+          "pid": 72511,
+          "startedAt": 1765090199000,
+          "lastCallAt": 1765090203551,
+          "calls": 3,
+          "failures": 0,
+          "lastError": null,
+          "pending": 0
+        }
+      ]
+    },
+    "stats": {
+      "total": 3,
+      "failures": 0,
+      "recent": [
+        {
+          "at": 1765090203551,
+          "tool": "aft_outline",
+          "root": "/Users/tao/code/dsh-aft",
+          "command": "outline",
+          "ok": true,
+          "ms": 42,
+          "code": null,
+          "message": null
+        }
+      ]
+    }
+  }
+}
+```
+
+`selftest` runs one `status` command through the pool for
+`workingDirectory.defaultDirectory` (falling back to the process cwd) and
+returns `{ ok, ms, text, code, message }`. A transport failure or a missing
+binary is `ok: false` with `code: "transport"`, not an HTTP error.
+
+Counters live in `lib/stats.js`: a 40-entry ring buffer with one entry per tool
+attempt, including argument-validation failures. `AftPool.describe()` supplies
+the pool rows and never starts a process; `resolveBinaryInfo()` mirrors
+`resolveBinary()`'s lookup order and reports `found: false` instead of throwing.
 
 ## Known gaps
 
