@@ -52,12 +52,17 @@ One process per project root. AFT resolves relative paths against its own cwd,
 so a shared process would need absolute-path rewriting in both directions; and
 per-root processes keep parse trees warm without cross-project cache pressure.
 
+The root comes from `ctx.workingDirectory.ensure(exec.agent, signal)` — the same
+value the built-in shell tools use — falling back to `get(session)`, then the
+profile default directory. `projectRoot` in the plugin config overrides all of
+them.
+
 `idleTimeoutMs`, per-call timeout, abort signal, and crash recovery are all in
 `lib/aft.js`; the tool layer never owns a process.
 
 ## Verification
 
-- `npm test` — 13 tests: binary resolution, framing, reuse, refusal, timeout,
+- `npm test` — 16 tests: binary resolution, framing, reuse, refusal, timeout,
   cancellation, crash recovery, corrupt stream, tool mapping and validation.
 - End-to-end against AFT 0.70.0 on this repository: `outline`, `zoom`,
   `search` (lexical), `call_tree` all return content.

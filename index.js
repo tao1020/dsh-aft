@@ -20,6 +20,22 @@ const DEFAULT_TIMEOUT_MS = 120_000;
  * broken binary must surface as a readable tool error, not as a bundle that
  * refuses to load and takes the rest of the profile with it.
  */
+function optionalService(ctx, name) {
+  // A service that is not injected throws on property access, so try it first,
+  // then the cordis lookup that works without an inject entry.
+  try {
+    const service = ctx[name];
+    if (service) return service;
+  } catch {
+    /* not injected */
+  }
+  try {
+    return typeof ctx.get === "function" ? ctx.get(name) : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 export function apply(ctx, config = {}) {
   const settings = normalizeConfig(config);
 
@@ -40,17 +56,22 @@ export function apply(ctx, config = {}) {
     return cached.pool;
   };
 
-  const resolveRoot = (exec) => {
+  const resolveRoot = async (exec) => {
     if (settings.projectRoot) return settings.projectRoot;
-    const session = exec?.agent?.session;
-    const directory = ctx.workingDirectory;
-    if (session && typeof directory?.get === "function") {
+    // Reading an uninjected Cordis service throws; the service is optional.
+    const directory = optionalService(ctx, "workingDirectory");
+    if (directory && exec?.agent) {
       try {
-        const path = directory.get(session);
+        // ensure() is authoritative: it returns the session's recorded
+        // directory and falls back to the deployment default.
+        if (typeof directory.ensure === "function") {
+          const path = await directory.ensure(exec.agent, exec.signal);
+          if (path) return path;
+        }
+        const path = directory.get?.(exec.agent.session);
         if (path) return path;
       } catch {
-        // A session without a recorded directory falls back to the profile
-        // default below; the tool error, if any, comes from AFT itself.
+        // A session without a usable directory falls through to the default.
       }
     }
     return directory?.defaultDirectory ?? process.cwd();

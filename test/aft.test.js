@@ -1,11 +1,12 @@
 import assert from "node:assert/strict";
-import { chmod, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { chmod, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { AftPool, binaryCandidates, resolveBinary } from "../lib/aft.js";
 import { registerAftTools } from "../lib/tools.js";
+import { apply } from "../index.js";
 
 const fixture = fileURLToPath(new URL("./fixtures/fake-aft.js", import.meta.url));
 
@@ -28,6 +29,23 @@ test("binaryCandidates puts the override first and PATH last", () => {
 
 test("binaryCandidates ignores a home without a download cache", () => {
   assert.deepEqual(binaryCandidates({ PATH: "" }, "/tmp/home"), []);
+});
+
+test("binaryCandidates reads the v-prefixed download cache, newest first", async () => {
+  const home = await tempDir();
+  try {
+    for (const version of ["v0.9.0", "v0.10.1"]) {
+      await mkdir(join(home, ".cache", "aft", "bin", version), { recursive: true });
+      await writeFile(join(home, ".cache", "aft", "bin", version, "aft"), "#!/bin/sh\n");
+    }
+    await mkdir(join(home, ".cache", "aft", "bin", "not-a-version"), { recursive: true });
+    assert.deepEqual(binaryCandidates({ PATH: "" }, home), [
+      join(home, ".cache", "aft", "bin", "v0.10.1", "aft"),
+      join(home, ".cache", "aft", "bin", "v0.9.0", "aft"),
+    ]);
+  } finally {
+    await rm(home, { recursive: true, force: true });
+  }
 });
 
 test("resolveBinary returns the override when the file exists", async () => {
@@ -200,4 +218,37 @@ test("tools report AFT refusals as tool errors", async () => {
   );
   assert.deepEqual(calls[0].arguments, { query: "find the retry loop" });
   assert.equal(calls[0].root, "/repo");
+});
+
+test("apply registers tools without the optional working-directory service", () => {
+  const tools = new Map();
+  const ctx = new Proxy(
+    {
+      tools: {
+        register(tool) {
+          tools.set(tool.name, tool);
+          return () => tools.delete(tool.name);
+        },
+      },
+      effect(fn) {
+        return fn();
+      },
+    },
+    {
+      get(target, key) {
+        if (key === "workingDirectory") {
+          throw new Error('cannot get property "workingDirectory" without inject');
+        }
+        return target[key];
+      },
+    },
+  );
+  apply(ctx, {});
+  assert.deepEqual([...tools.keys()].sort(), [
+    "aft_callgraph",
+    "aft_inspect",
+    "aft_outline",
+    "aft_search",
+    "aft_zoom",
+  ]);
 });
