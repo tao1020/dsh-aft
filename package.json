@@ -1,6 +1,6 @@
 {
   "name": "dsh-aft",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "private": false,
   "description": "AFT code-structure tools for DeepSeek Harness: outline, zoom, call graph, health inspection and semantic search backed by the AFT binary.",
   "license": "MIT",

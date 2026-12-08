@@ -42,8 +42,12 @@ function fakeContext() {
     injected,
     ctx: {
       locale: {
-        register(ns, dicts) {
-          dictionaries.push({ ns, dicts });
+        register(ns, langOrDicts, maybeDict) {
+          if (maybeDict && typeof maybeDict === "object") {
+            dictionaries.push({ ns, lang: langOrDicts, dict: maybeDict });
+          } else {
+            dictionaries.push({ ns, lang: null, dict: langOrDicts });
+          }
           return () => {};
         },
         bind(ns) {
@@ -85,20 +89,27 @@ test("apply registers settings, sidebar and main slots", () => {
   const { ctx, registered, injected } = fakeContext();
   const exports = module.factory(() => reactStub());
 
-  assert.deepEqual([...exports.inject], ["slots"]);
+  assert.deepEqual([...exports.inject], ["slots", "locale"]);
   exports.apply(ctx);
 
   assert.deepEqual([...injected].sort(), ["main", "settings.section", "sidebar.panellist"]);
   assert.equal(registered.length, 3);
 
-  for (const entry of registered) {
+  const byName = new Map(registered.map((entry) => [entry.spec.name, entry]));
+
+  // `main` is a keyed slot: key, no id and no order.
+  assert.equal(byName.get("main").spec.key, "aft");
+  assert.equal(byName.get("main").spec.id, undefined);
+  assert.equal(typeof byName.get("main").spec.inject().rpc, "function");
+
+  for (const name of ["sidebar.panellist", "settings.section"]) {
+    const entry = byName.get(name);
     assert.equal(entry.spec.id, "aft");
     assert.equal(entry.spec.order, 6);
-    assert.equal(typeof entry.spec.label, "string");
-    assert.ok(entry.spec.label.length > 0);
+    assert.equal(typeof entry.spec.label, "function");
+    assert.equal(typeof entry.spec.label(), "string");
   }
 
-  const byName = new Map(registered.map((entry) => [entry.spec.name, entry]));
   assert.equal(byName.get("settings.section").view, byName.get("main").view);
   assert.equal(typeof byName.get("sidebar.panellist").view, "function");
   assert.equal(typeof byName.get("settings.section").spec.inject().rpc, "function");
@@ -109,10 +120,15 @@ test("the inline dictionaries match locale/*.json key for key", () => {
   const { ctx, dictionaries } = fakeContext();
   module.factory(() => reactStub()).apply(ctx);
 
-  const entry = dictionaries[0];
-  assert.equal(entry.ns, "aft");
-  const zhKeys = Object.keys(entry.dicts.zh).sort();
-  const enKeys = Object.keys(entry.dicts.en).sort();
+  const dicts = {};
+  for (const entry of dictionaries) {
+    assert.equal(entry.ns, "aft");
+    assert.ok(entry.lang, "locale dictionaries are registered per language");
+    dicts[entry.lang] = entry.dict;
+  }
+  assert.deepEqual(Object.keys(dicts).sort(), ["en", "zh"]);
+  const zhKeys = Object.keys(dicts.zh).sort();
+  const enKeys = Object.keys(dicts.en).sort();
   assert.deepEqual(zhKeys, enKeys);
   assert.ok(zhKeys.includes("panel.title"));
   assert.ok(zhKeys.includes("action.selftest"));
@@ -122,7 +138,7 @@ test("the inline dictionaries match locale/*.json key for key", () => {
     assert.ok(file.meta.title, `${lang}.json needs meta.title`);
     assert.ok(file.meta.description, `${lang}.json needs meta.description`);
     for (const key of Object.keys(file.messages)) {
-      assert.ok(entry.dicts[lang][key], `${lang}.json key ${key} is missing from the client dictionary`);
+      assert.ok(dicts[lang][key], `${lang}.json key ${key} is missing from the client dictionary`);
     }
   }
 });

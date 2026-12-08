@@ -1,3 +1,5 @@
+import { writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { AftPool, resolveBinary, resolveBinaryInfo } from "./lib/aft.js";
 import { registerRpc } from "./lib/rpc.js";
 import { AFT_TOOLS, registerAftTools } from "./lib/tools.js";
@@ -40,6 +42,10 @@ function optionalService(ctx, name) {
 
 export function apply(ctx, config = {}) {
   const settings = normalizeConfig(config);
+
+  // Temporary diagnostic: dump the client module graph so a missing sidebar
+  // entry can be told apart from a module that never reaches the page.
+  dumpClientGraph(ctx);
 
   let cached;
   const getPool = () => {
@@ -163,4 +169,46 @@ function normalizeConfig(config) {
     idleTimeoutMs: positive(config.idleTimeoutMs, DEFAULT_IDLE_TIMEOUT_MS),
     timeoutMs: positive(config.timeoutMs, DEFAULT_TIMEOUT_MS),
   };
+}
+
+/**
+ * Temporary diagnostic: write what the host's client module registry composed,
+ * so a symptom "the entry is missing from the sidebar" can be attributed to
+ * either composition (nothing served) or activation (served but not applied).
+ */
+function dumpClientGraph(ctx) {
+  const home = process.env.DSH_HOME ?? join(process.env.HOME ?? ".", ".dsh");
+  const file = join(home, "aft", "client-graph.json");
+  let registry;
+  try {
+    registry = optionalService(ctx, "clientModules");
+  } catch {
+    registry = undefined;
+  }
+  let result;
+  try {
+    if (registry === undefined) {
+      result = { registry: false };
+    } else if (typeof registry.graph !== "function") {
+      result = { registry: true, graph: false, keys: Object.keys(registry).slice(0, 20) };
+    } else {
+      const graph = registry.graph();
+      const entries = Array.isArray(graph?.entries) ? graph.entries : [];
+      result = {
+        registry: true,
+        graph: true,
+        rev: graph?.rev ?? null,
+        count: entries.length,
+        mine: entries.filter((entry) => String(entry?.id ?? "").includes("aft")),
+        ids: entries.map((entry) => entry?.id ?? null),
+      };
+    }
+  } catch (error) {
+    result = { registry: registry !== undefined, error: String(error?.message ?? error) };
+  }
+  try {
+    writeFileSync(file, `${JSON.stringify(result, null, 2)}\n`);
+  } catch {
+    // Diagnostics must never break the bundle that carries them.
+  }
 }

@@ -808,44 +808,43 @@
       useState = React.useState;
 
       return {
-        inject: ["slots"],
+        // `locale` is declared, not probed: in a Cordis client an undeclared
+        // service read throws, and that throw used to abort apply() before a
+        // single slot was registered.
+        inject: ["slots", "locale"],
         apply(ctx) {
-          const t = (() => {
-            try {
-              if (typeof ctx.locale?.bind === "function") return ctx.locale.bind(NS);
-            } catch {
-              // A locale service that cannot bind yet must not break boot.
-            }
-            if (typeof ctx.t === "function") return (key, params) => interpolate(ctx.t(key), params);
-            return fallbackT;
-          })();
-
-          if (typeof ctx.locale?.register === "function") {
+          let t = fallbackT;
+          try {
             ctx.effect(() => {
-              try {
-                return ctx.locale.register(NS, { zh: DICT.zh, en: DICT.en });
-              } catch {
-                return () => {};
-              }
-            });
+              const disposeZh = ctx.locale.register(NS, "zh", DICT.zh);
+              const disposeEn = ctx.locale.register(NS, "en", DICT.en);
+              return () => {
+                disposeEn();
+                disposeZh();
+              };
+            }, "dsh-aft: dictionaries");
+            t = ctx.locale.bind(NS);
+          } catch {
+            // A locale service that cannot bind yet must not break boot.
+            t = fallbackT;
           }
 
           const rpc = (method, payload) => post(method, payload);
           const inject = () => ({ rpc });
-          const label = String(t("panel.title") || "AFT");
+          const label = () => t("panel.title");
 
-          ctx.slots.inject("settings.section", () =>
-            ctx.slots.register(
-              { name: "settings.section", id: NS, order: 6, label, inject },
-              Panel,
-            ),
-          );
-          ctx.slots.inject("sidebar.panellist", () =>
-            ctx.slots.register({ name: "sidebar.panellist", id: NS, order: 6, label }, SidePanelEntry),
-          );
-          ctx.slots.inject("main", () =>
-            ctx.slots.register({ name: "main", id: NS, key: NS, order: 6, label, inject }, Panel),
-          );
+          // One rejected slot must not take the other two down with it.
+          const register = (slot, options, component) => {
+            try {
+              ctx.slots.inject(slot, () => ctx.slots.register({ name: slot, ...options }, component));
+            } catch {
+              /* the remaining slots still register */
+            }
+          };
+
+          register("sidebar.panellist", { id: NS, order: 6, label }, SidePanelEntry);
+          register("settings.section", { id: NS, order: 6, label, inject }, Panel);
+          register("main", { key: NS, inject }, Panel);
         },
       };
     },
