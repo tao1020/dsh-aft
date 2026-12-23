@@ -30,7 +30,7 @@ navigation commands have no such hazard, so only they are exposed.
 
 ## Requirements
 
-- DSH 0.1.x with bundle plugin support.
+- DSH `0.3.0-rc.4` or `0.4.0-alpha.1` with bundle plugin support.
 - The `aft` binary. Install it once with `npx @cortexkit/aft doctor --fix`, or
   point at an existing build with `AFT_BINARY` or the `binary` config option.
 
